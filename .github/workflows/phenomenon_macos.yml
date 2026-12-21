@@ -1,0 +1,133 @@
+name: Phenomenon macOS arm64
+
+# Development builds only. No publishing or production signing.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['phenomenon/v0.1']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phenomenon-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check branding, packaging and Python syntax
+        run: |
+          python3 Phenomenon/check_source.py
+          python3 -m py_compile Phenomenon/*.py
+          bash -n tools/tart/build-dmg.sh
+          bash -O extglob -n tools/jenkins/build-OSX-installer.sh
+          python3 Phenomenon/smoke_fixture.py generate "$RUNNER_TEMP/fixture"
+
+  build:
+    needs: source-check
+    if: github.repository == 'moonstreampictures/Mspics-composite'
+    runs-on: macos-15
+    timeout-minutes: 300
+    env:
+      SDK_ID: natron-sdk-macos-arm64-bd3d3074c7a1190e-20261216-49764419425
+      SDK_SHA256: 7e07232c430624d970c10f5c87b6abf0caa18b30c23ba9f4265a842f9aefcf11
+      IO_COMMIT: c039a7d8a4e9377ba5aa12f3328e1ac0bc19bc52
+      MISC_COMMIT: 77fdfbf5b2e37d5af285224bb63473943a73bf37
+      ARENA_COMMIT: 0b64caf495b48d138f935a3c503b898c4b39b253
+      GMIC_COMMIT: 11911cf96084e95d50885dc58716c7cc57fcea61
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify native runner and pinned upstream SDK
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          .github/workflows/macos_sdk.sh check arm64 "$SDK_ID"
+          curl --fail --location --retry 5 --retry-all-errors \
+            "https://github.com/NatronGitHub/Natron/releases/download/macos-sdk/$SDK_ID.tar.zst" \
+            -o "$RUNNER_TEMP/sdk.tar.zst"
+          echo "$SDK_SHA256  $RUNNER_TEMP/sdk.tar.zst" | shasum -a 256 -c
+      - name: Restore upstream SDK on throwaway runner
+        run: |
+          set -euo pipefail
+          .github/workflows/macos_sdk.sh restore "$RUNNER_TEMP/sdk.tar.zst"
+          .github/workflows/macos_sdk.sh select-xcode
+          .github/workflows/macos_sdk.sh hide-homebrew
+          mkdir -p "$HOME/Documents/third_party"
+          ln -sfn "$GITHUB_WORKSPACE" "$HOME/Documents/third_party/Natron"
+      - name: Compile the exact Phenomenon commit
+        env:
+          NATRON_BUILD_SOURCE_URL: https://github.com/moonstreampictures/Mspics-composite.git
+          GIT_URL_IS_NATRON: '1'
+          GIT_COMMIT: ${{ github.sha }}
+          # Keep upstream packaging file paths free of slash characters and select the 2.6
+          # OCIO/SDK family. checkout-repository.sh fetches and checks out GIT_COMMIT itself.
+          GIT_BRANCH: RB-2.6
+          UNIT_TESTS: 'false'
+          NATRON_LICENSE: GPL
+        run: |
+          set -eo pipefail
+          . tools/MacPorts/macports-env.sh
+          tools/tart/provision.sh fixups build
+      - name: Inspect DMG, metadata and signature
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          dmgs=("$HOME"/Development/workspace/builds_archive/natron_github_RB2/1/*.dmg)
+          test "${#dmgs[@]}" = 1
+          tools/tart/check-system-libs.sh "${dmgs[0]}"
+          mkdir -p "$RUNNER_TEMP/phenomenon-delivery"
+          dmg="$RUNNER_TEMP/phenomenon-delivery/Phenomenon-0.1.0-macOS-arm64.dmg"
+          cp "${dmgs[0]}" "$dmg"
+          mountdir=$(mktemp -d)
+          hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mountdir" "$dmg"
+          trap 'hdiutil detach -quiet "$mountdir" || true; rmdir "$mountdir" || true' EXIT
+          app="$mountdir/Phenomenon.app"
+          test -d "$app"
+          plist="$app/Contents/Info.plist"
+          test "$(plutil -extract CFBundleDisplayName raw "$plist")" = Phenomenon
+          test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = 0.1.0
+          test "$(plutil -extract CFBundleExecutable raw "$plist")" = Natron
+          test "$(lipo -archs "$app/Contents/MacOS/Natron")" = arm64
+          test "$(lipo -archs "$app/Contents/MacOS/NatronRenderer")" = arm64
+          codesign --verify --deep --strict "$app"
+          ditto "$app" "$RUNNER_TEMP/Phenomenon.app"
+          (cd "$RUNNER_TEMP/phenomenon-delivery" && shasum -a 256 "$(basename "$dmg")" > "$(basename "$dmg").sha256")
+      - name: Run packaged renderer smoke test
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          NATRON_DISK_CACHE_PATH: ${{ runner.temp }}/phenomenon-cache
+          PHENOMENON_SMOKE_DIR: ${{ runner.temp }}/phenomenon-smoke
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 Phenomenon/smoke_fixture.py generate "$PHENOMENON_SMOKE_DIR"
+          renderer="$RUNNER_TEMP/Phenomenon.app/Contents/MacOS/NatronRenderer"
+          "$renderer" --version
+          "$renderer" -w SmokePng -w SmokeExr "$GITHUB_WORKSPACE/Phenomenon/smoke_render.py" 1-1
+          /usr/bin/python3 Phenomenon/smoke_fixture.py validate "$PHENOMENON_SMOKE_DIR"
+          printf 'Phenomenon 0.1.0 development preview\nFork commit: %s\nSDK: %s\nIO: %s\nMisc: %s\nArena: %s\nGMIC: %s\n' \
+            "$GITHUB_SHA" "$SDK_ID" "$IO_COMMIT" "$MISC_COMMIT" "$ARENA_COMMIT" "$GMIC_COMMIT" \
+            > "$RUNNER_TEMP/phenomenon-delivery/build-inputs.txt"
+      - name: Keep tested development package
+        uses: actions/upload-artifact@v7
+        with:
+          name: Phenomenon-0.1.0-macOS-arm64-development
+          path: ${{ runner.temp }}/phenomenon-delivery
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Preserve diagnostic build log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Phenomenon-build-diagnostics
+          path: ~/provision-logs/build.log
+          if-no-files-found: ignore
+          retention-days: 7
