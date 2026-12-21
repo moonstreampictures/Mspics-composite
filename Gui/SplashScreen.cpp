@@ -30,6 +30,8 @@
 
 CLANG_DIAG_OFF(deprecated)
 #include <QPainter>
+#include <QFont>
+#include <QFontMetrics>
 #include <QStyleOption>
 #include <QApplication>
 
@@ -38,6 +40,7 @@ CLANG_DIAG_OFF(deprecated)
 CLANG_DIAG_ON(deprecated)
 
 #include "Engine/AppManager.h" // appPTR
+#include "Global/PhenomenonBrand.h"
 
 #ifdef DEBUG
 #include "Global/FloatingPointExceptions.h"
@@ -51,34 +54,9 @@ SplashScreen::SplashScreen(const QString & filePath)
     , _text()
     , _versionString()
 {
-    QString customBuildString = QString::fromUtf8(NATRON_CUSTOM_BUILD_USER_NAME);
-
-    if ( customBuildString.isEmpty() ) {
-        QString buildNo;
-        if ( QString::fromUtf8(NATRON_DEVELOPMENT_STATUS) == QString::fromUtf8(NATRON_DEVELOPMENT_RELEASE_CANDIDATE) ) {
-            buildNo = QString::number(NATRON_BUILD_NUMBER);
-        }
-        _versionString = tr("v%1 - %2 %3")
-                         .arg( QString::fromUtf8(NATRON_VERSION_STRING) )
-                         .arg( QString::fromUtf8(NATRON_DEVELOPMENT_STATUS) )
-                         .arg(buildNo);
-#     if defined(NATRON_CONFIG_SNAPSHOT) || defined(DEBUG)
-        // The build date is wanted in snapshot and debug builds (-Wdate-time guards the others).
-        GCC_DIAG_OFF(date-time)
-        _versionString += QString::fromUtf8(" - ") + tr("built on %1").arg( QString::fromUtf8(__DATE__) );
-        GCC_DIAG_ON(date-time)
-#     endif
-    } else {
-        _versionString = tr("%1 for %2")
-                         .arg( QString::fromUtf8(NATRON_APPLICATION_NAME) )
-                         .arg(customBuildString);
-#     if defined(NATRON_CONFIG_SNAPSHOT) || defined(DEBUG)
-        // The build date is wanted in snapshot and debug builds (-Wdate-time guards the others).
-        GCC_DIAG_OFF(date-time)
-        _versionString += QString::fromUtf8(" - ") + tr("built on %1").arg( QString::fromUtf8(__DATE__) );
-        GCC_DIAG_ON(date-time)
-#     endif
-    }
+    _versionString = QString::fromUtf8("v" PHENOMENON_VERSION "  |  Development preview");
+    // Original text-led startup screen for this fork; the engine version is retained separately.
+    (void)filePath;
 
     setAttribute( Qt::WA_TransparentForMouseEvents );
     setAttribute(Qt::WA_TranslucentBackground, true);
@@ -87,7 +65,8 @@ SplashScreen::SplashScreen(const QString & filePath)
         setAttribute(Qt::WA_ShowWithoutActivating);
     }
 
-    _pixmap.load(filePath);
+    _pixmap = QPixmap(640, 300);
+    _pixmap.fill(QColor(17, 23, 31));
     _scale = 1.;
     if (_scale != 1.) {
         _pixmap = _pixmap.scaled( int(_pixmap.width() * _scale), int(_pixmap.height() * _scale),
@@ -130,9 +109,29 @@ SplashScreen::paintEvent(QPaintEvent*)
     style()->drawPrimitive(QStyle::PE_Widget, &opt, &p, this);
 
     p.drawPixmap(0, 0, _pixmap);
-    p.setPen(Qt::white);
-    p.drawText(QPointF(120 * _scale, 100 * _scale), _text);
-    p.drawText(QPointF(20 * _scale, _pixmap.height() - 15 * _scale), _versionString);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.fillRect(QRect(32, 36, 54, 4), QColor(75, 191, 199));
+    QFont title(p.font());
+    title.setPixelSize(47);
+    title.setWeight(QFont::DemiBold);
+    p.setFont(title);
+    p.setPen(QColor(240, 245, 248));
+    p.drawText(QRect(32, 50, 576, 80), Qt::AlignLeft | Qt::AlignVCenter,
+               QString::fromUtf8(PHENOMENON_DISPLAY_NAME));
+    QFont detail(p.font());
+    detail.setPixelSize(15);
+    detail.setWeight(QFont::Normal);
+    p.setFont(detail);
+    p.setPen(QColor(158, 181, 196));
+    p.drawText(QRect(35, 136, 570, 30), Qt::AlignLeft | Qt::AlignVCenter,
+               tr("Moonstream Pictures  |  Based on Natron"));
+    p.fillRect(QRect(35, 194, 570, 1), QColor(61, 75, 88));
+    p.setPen(QColor(232, 238, 242));
+    const QFontMetrics metrics(p.font());
+    p.drawText(QRect(35, 206, 570, 30), Qt::AlignLeft | Qt::AlignVCenter,
+               metrics.elidedText(_text, Qt::ElideRight, 570));
+    p.setPen(QColor(130, 151, 164));
+    p.drawText(QRect(35, 250, 570, 26), Qt::AlignLeft | Qt::AlignVCenter, _versionString);
 }
 
 LoadProjectSplashScreen::LoadProjectSplashScreen(const QString & filePath)

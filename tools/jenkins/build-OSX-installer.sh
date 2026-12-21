@@ -86,7 +86,7 @@ if [ "${macosx}" -lt 13 ]; then
     # libbz2.1.0.dylib malformed object (unknown load command 11
     CODE_SIGN_IDENTITY=""
 fi
-BUNDLE_ID=fr.inria.Natron
+BUNDLE_ID=com.moonstreampictures.phenomenon
 if [ "${CODE_SIGN_IDENTITY}" = "-" ]; then
     # If identity is the single letter "-" (dash), ad-hoc signing is performed. Ad-hoc signing does not use
     # an identity at all, and identifies exactly one instance of code. Significant restrictions apply to the
@@ -1240,7 +1240,7 @@ fi
 
 echo "*** Creating the disk image"
 # Make the dmg
-APP_NAME=Natron
+APP_NAME=Phenomenon
 
 DMG_FINAL="${INSTALLER_BASENAME}.dmg"
 DMG_TMP="tmp${DMG_FINAL}"
@@ -1300,7 +1300,7 @@ format = "UDBZ"                      # bzip2-compressed, as before
 volume_name = "${APP_NAME}"
 files = [app]
 symlinks = {"Applications": "/Applications"}
-background = os.path.abspath("${DMG_BACK_TMP}")
+# Neutral system background for the Phenomenon preview; custom installer art is deferred.
 window_rect = ((200, 200), (${dmg_width}, ${dmg_height}))
 default_view = "icon-view"
 show_icon_preview = False

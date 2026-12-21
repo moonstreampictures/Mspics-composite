@@ -22,7 +22,7 @@ fi
 mkdir -p "$WORKSPACE"
 cd "$NATRON/tools/jenkins"
 env NOUPDATE=1 WORKSPACE="$WORKSPACE" NATRON_MACOS_MIN="$NATRON_MACOS_MIN" NATRON_LICENSE="${NATRON_LICENSE:-GPL}" \
-    GIT_URL=https://github.com/NatronGitHub/Natron.git GIT_BRANCH="${GIT_BRANCH:-RB-2.6}" \
+    GIT_URL="${NATRON_BUILD_SOURCE_URL:-https://github.com/NatronGitHub/Natron.git}" GIT_BRANCH="${GIT_BRANCH:-RB-2.6}" \
     UNIT_TESTS="${UNIT_TESTS:-false}" BUILD_NAME=natron_github_RB2 BUILD_NUMBER=1 \
     COMPILE_TYPE=release MKJOBS="$MKJOBS" NATRON_EXTRA_CMAKE_FLAGS="${NATRON_EXTRA_CMAKE_FLAGS:-}" \
     ./launchBuildMain.sh

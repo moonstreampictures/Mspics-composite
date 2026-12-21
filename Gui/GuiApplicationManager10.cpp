@@ -68,6 +68,7 @@ CLANG_DIAG_ON(uninitialized)
 #include "Engine/Node.h"
 
 #include "Global/QtCompat.h"
+#include "Global/PhenomenonBrand.h"
 
 #include "Gui/CurveWidget.h"
 #include "Gui/Gui.h"
@@ -210,6 +211,8 @@ public:
         : QApplication(argc, argv)
         , _app(app)
     {
+        // Display branding is independent of the application name used by the engine and settings.
+        setApplicationDisplayName(QString::fromUtf8(PHENOMENON_DISPLAY_NAME));
         //setAttribute(Qt::AA_UseHighDpiPixmaps); // Qt 5
 
 #ifdef Q_OS_DARWIN

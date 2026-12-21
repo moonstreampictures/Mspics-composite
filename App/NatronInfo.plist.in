@@ -17,7 +17,9 @@
 	<key>CFBundleSignature</key>
 	<string>@NATRON_BUNDLE_SIGNATURE@</string>
 	<key>CFBundleName</key>
-	<string>@NATRON_BUNDLE_EXECUTABLE@</string>
+	<string>@NATRON_BUNDLE_DISPLAY_NAME@</string>
+	<key>CFBundleDisplayName</key>
+	<string>@NATRON_BUNDLE_DISPLAY_NAME@</string>
 	<key>CFBundleExecutable</key>
 	<string>@NATRON_BUNDLE_EXECUTABLE@</string>
 	<key>CFBundleIdentifier</key>
@@ -37,8 +39,8 @@
 			<string>Natron Project File</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
-			<key>LSIsAppleDefaultForType</key>
-			<true/>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
 			<key>CFBundleTypeIconFile</key>
 			<string>natronProjectIcon_osx.icns</string>
 		</dict>

@@ -47,6 +47,7 @@ CLANG_DIAG_ON(deprecated)
 
 #include "Global/GlobalDefines.h"
 #include "Global/GitVersion.h"
+#include "Global/PhenomenonBrand.h"
 
 #include "Engine/AppManager.h"
 #include "Engine/GPUContextPool.h"
@@ -86,7 +87,7 @@ AboutWindow::AboutWindow(QWidget* parent)
 {
     _scale = 1.;
 
-    setWindowTitle( tr("About %1").arg( QString::fromUtf8(NATRON_APPLICATION_NAME) ) );
+    setWindowTitle( tr("About %1").arg( QString::fromUtf8(PHENOMENON_DISPLAY_NAME) ) );
     _mainLayout = new QVBoxLayout(this);
     setLayout(_mainLayout);
 
@@ -147,6 +148,9 @@ AboutWindow::AboutWindow(QWidget* parent)
 #endif
         }
     }
+    aboutText.prepend(QString::fromUtf8("<h2>" PHENOMENON_DISPLAY_NAME " " PHENOMENON_VERSION "</h2>"
+                                         "<p>Development preview by Moonstream Pictures. Based on Natron; upstream version and attribution follow.</p>"
+                                         "<p><a href=\"" PHENOMENON_REPOSITORY_URL "\">Phenomenon source repository</a></p>"));
     {
         QString licenseStr;
         QFile license( QString::fromUtf8(":LICENSE_SHORT.txt") );
@@ -163,7 +167,7 @@ AboutWindow::AboutWindow(QWidget* parent)
         aboutText.append(endAbout);
     }
     {
-        QString argStr = ( QString::fromUtf8("<a href=\"https://github.com/NatronGitHub/Natron/tree/" GIT_COMMIT "\">")
+        QString argStr = ( QString::fromUtf8("<a href=\"" PHENOMENON_REPOSITORY_URL "/tree/" GIT_COMMIT "\">")
                            + QString::fromUtf8(GIT_COMMIT).mid(0, 7)
                            + QString::fromUtf8("</a>") );
         // The system that the binary was compiled for

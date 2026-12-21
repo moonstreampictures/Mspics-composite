@@ -356,32 +356,8 @@ GuiAppInstance::loadInternal(const CLArgs& cl,
     SettingsPtr nSettings = appPTR->getCurrentSettings();
     QObject::connect( getProject().get(), SIGNAL(formatChanged(Format)), this, SLOT(projectFormatChanged(Format)) );
 
-    // no update check in test mode (--test): no network access, no question. Nor in a homemade build ("Devel"), whose
-    // updates come from the sources it was built from
-    const bool develBuild = QString::fromUtf8(NATRON_DEVELOPMENT_STATUS) == QString::fromUtf8(NATRON_DEVELOPMENT_DEVEL);
-    if ( !appPTR->isTestMode() && !develBuild ) {
-        NatronQSettings settings;
-        if ( !settings.contains( QString::fromUtf8("checkForUpdates") ) ) {
-            const std::string title = tr("Updates").toStdString();
-            const std::string question = tr("Do you want %1 to check for updates "
-                                            "on launch of the application?").arg( QString::fromUtf8(NATRON_APPLICATION_NAME) ).toStdString();
-            if ( appPTR->isDialogsDisabled() ) {
-                // --no-dialogs: do not save an answer the user did not give, ask again on the next launch
-                Dialogs::printDismissedDialog(title, question);
-            } else {
-                StandardButtonEnum reply = Dialogs::questionDialog(title, question, false);
-                // not answered (closed by a termination signal, #1730): ask again on the next launch
-                if ( (reply == eStandardButtonYes) || (reply == eStandardButtonNo) ) {
-                    nSettings->setCheckUpdatesEnabled(reply == eStandardButtonYes);
-                }
-            }
-        }
-
-        if ( nSettings->isCheckForUpdatesEnabled() ) {
-            appPTR->setLoadingStatus( tr("Checking if updates are available...") );
-            checkForNewVersion();
-        }
-    }
+    // Phenomenon preview: do not offer upstream Natron application updates.
+    // A fork-specific update feed can be enabled after our first signed release.
 
     // a GUI test (--test) uses the default settings: no question about the user's appearance
     if ( !appPTR->isTestMode() && nSettings->isDefaultAppearanceOutdated() ) {
